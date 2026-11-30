@@ -71,7 +71,7 @@ Arduino_GFX *gfx = new Arduino_GC9A01(bus, PIN_RST, 0, true);
 const int S = 240, C = 120;
 const int BH = 60;            // 目は 横長の帯 4本に分けて 描いて送る（大きいメモリが1つ取れなくても動くように）
 uint16_t *fb = nullptr;      // 240×60 の帯（2つの目・4本の帯で使い回す）
-int B0 = 0;                  // いま描いている帯の いちばん上の y
+int bandY = 0;                  // いま描いている帯の いちばん上の y
 bool eyesOk = false;
 
 bool hostFlag = false;
@@ -117,12 +117,12 @@ const uint16_t COL_BG = RGB(0, 0, 0), COL_LID = RGB(0x6a, 0x3d, 0x1c), COL_IRIS 
 
 void fill(uint16_t c) { for (int i = 0; i < S * BH; i++) fb[i] = c; }
 void ellipse(float cx, float cy, float rx, float ry, uint16_t c) {
-  int y0 = max(B0, (int)(cy - ry)), y1 = min(B0 + BH - 1, (int)(cy + ry) + 1);
+  int y0 = max(bandY, (int)(cy - ry)), y1 = min(bandY + BH - 1, (int)(cy + ry) + 1);
   for (int y = y0; y <= y1; y++) {
     float dy = (y + .5f - cy) / ry; if (dy * dy > 1) continue;
     float w = rx * sqrtf(1 - dy * dy);
     int x0 = max(0, (int)lroundf(cx - w)), x1 = min(S - 1, (int)lroundf(cx + w) - 1);
-    uint16_t *row = fb + (y - B0) * S;
+    uint16_t *row = fb + (y - bandY) * S;
     for (int x = x0; x <= x1; x++) row[x] = c;
   }
 }
@@ -137,17 +137,17 @@ void quadLine(float x0, float y0, float qx, float qy, float x1, float y1, float 
     disc(u * u * x0 + 2 * u * t * qx + t * t * x1, u * u * y0 + 2 * u * t * qy + t * t * y1, w / 2, c); }
 }
 void heart(float cx, float cy, float s, uint16_t c) {
-  for (int y = B0; y < B0 + BH; y++) for (int x = 0; x < S; x++) {
+  for (int y = bandY; y < bandY + BH; y++) for (int x = 0; x < S; x++) {
     float X = (x - cx) / s, Y = -(y - cy) / s + 0.15f;
     float a = X * X + Y * Y - 1;
-    if (a * a * a - X * X * Y * Y * Y <= 0) fb[(y - B0) * S + x] = c;
+    if (a * a * a - X * X * Y * Y * Y <= 0) fb[(y - bandY) * S + x] = c;
   }
 }
 void star(float cx, float cy, float r, uint16_t c) {
-  int x0 = max(0, (int)(cx - r)), x1 = min(S - 1, (int)(cx + r)), y0 = max(B0, (int)(cy - r)), y1 = min(B0 + BH - 1, (int)(cy + r));
+  int x0 = max(0, (int)(cx - r)), x1 = min(S - 1, (int)(cx + r)), y0 = max(bandY, (int)(cy - r)), y1 = min(bandY + BH - 1, (int)(cy + r));
   for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
     float dx = fabsf(x - cx), dy = fabsf(y - cy), d1 = (dx + dy) * 0.7071f, d2 = fabsf(dx - dy) * 0.7071f;
-    if (dx / r + dy / (r * .3f) <= 1 || dy / r + dx / (r * .3f) <= 1 || d1 / (r * .7f) + d2 / (r * .21f) <= 1 || d2 / (r * .7f) + d1 / (r * .21f) <= 1) fb[(y - B0) * S + x] = c;
+    if (dx / r + dy / (r * .3f) <= 1 || dy / r + dx / (r * .3f) <= 1 || d1 / (r * .7f) + d2 / (r * .21f) <= 1 || d2 / (r * .7f) + d1 / (r * .21f) <= 1) fb[(y - bandY) * S + x] = c;
   }
 }
 void pupil(float x, float y, float rx, float ry) {
@@ -155,8 +155,8 @@ void pupil(float x, float y, float rx, float ry) {
   ellipse(x - rx * .32f, y - ry * .38f, rx * .26f, ry * .22f, COL_W); disc(x + rx * .3f, y + ry * .3f, rx * .1f, COL_W);
 }
 void lids(float top, float bot, float tilt) {
-  for (int y = B0; y < B0 + BH; y++) {
-    uint16_t *row = fb + (y - B0) * S;
+  for (int y = bandY; y < bandY + BH; y++) {
+    uint16_t *row = fb + (y - bandY) * S;
     for (int x = 0; x < S; x++) {
       float edge = top * S - tilt + 2 * tilt * x / S;
       if ((top > 0 && y < edge) || (bot > 0 && y > S - bot * S)) row[x] = COL_LID;
@@ -190,7 +190,7 @@ void drawEye(int i, uint32_t t) {
 }
 void pushEye(int cs) {
   digitalWrite(cs, LOW);
-  gfx->draw16bitRGBBitmap(0, B0, fb, S, BH);
+  gfx->draw16bitRGBBitmap(0, bandY, fb, S, BH);
   digitalWrite(cs, HIGH);
 }
 uint32_t lastEye = 0;
@@ -211,8 +211,8 @@ void eyeTick() {
   }
   gx += (tgx - gx) * .25f; gy += (tgy - gy) * .25f;
   for (int e = 0; e < 2; e++)
-    for (B0 = 0; B0 < S; B0 += BH) { drawEye(e, now); pushEye(e == 0 ? PIN_CS_L : PIN_CS_R); }
-  B0 = 0;
+    for (bandY = 0; bandY < S; bandY += BH) { drawEye(e, now); pushEye(e == 0 ? PIN_CS_L : PIN_CS_R); }
+  bandY = 0;
 }
 bool setEye(const char *n) {
   for (int i = 0; i < EYE_N; i++) if (strcmp(n, EYE_NAMES[i]) == 0) { eyeMode = (Eye)i; return true; }
