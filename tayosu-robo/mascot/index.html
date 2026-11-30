@@ -10,6 +10,7 @@
   ・Chromebook C11 を横向きでロボのお腹に入れて、この1枚を Chrome で開くだけで動く
   ・思い出写真のスライドショー / 人が来たらあいさつ / QR コード / 話しかけると返事
   ・ロボ（ESP32）を USB でつなぐと、たよすロボ Lv1 と同じ言葉（act ohayo など）で動く。つながなくても画面だけで動く
+  ・おもいでカメラ：「写真とって」で camera.html（学校ビーリアル）を開き、とった写真をスライドショーに入れる（版1.3）
   ・相談モード：「相談していい？」で始まり何往復も話す。心配な言葉は AI に送らず先生につなぎ、SOS ダイヤルを出す（版1.2）
   ・名前カード：番号だけ入った QR（TAYOSU:01 など）をカメラに見せると名前を呼ぶ。誕生日はお祝い（版1.1）
   ・設定：画面の左上のすみを 2秒長押し（または キーボードの S）
@@ -56,6 +57,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:"Hira
 #sos .tel{font-size:30px;background:#fff;border:3px solid #b5652b;border-radius:20px;padding:14px 28px;color:#3a2a1c}
 #sos .tel b{display:block;font-size:52px;letter-spacing:.04em}
 #sos small{font-size:18px;color:#7a6a5a}
+#camv{position:absolute;inset:0;background:#fff;display:none;z-index:7}
+#camv.on{display:block}
+#camv iframe{width:100%;height:100%;border:0;display:block}
+#camx{position:absolute;top:12px;right:14px;z-index:8;font:inherit;font-size:20px;font-weight:bold;border:0;border-radius:99px;padding:10px 22px;background:#b5652b;color:#fff;box-shadow:0 4px 14px #0005;cursor:pointer}
 #cam{position:absolute;right:20px;top:90px;width:200px;border-radius:10px;display:none;border:2px solid #fff}
 /* 設定 */
 #set{position:fixed;inset:0;background:var(--bg);display:none;overflow:auto;z-index:20;font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px}
@@ -104,6 +109,7 @@ table.t input{width:100%}
   <div id="qrv"><div class="box"><img id="qrimg" alt="QRコード"></div><div><h2 id="qrt"></h2><p id="qru"></p><div class="bar"><i id="qrbar"></i></div></div></div>
   <div id="mode">そうだん中（「ありがとう」でおわり）</div>
   <div id="sos"><div class="m" id="sosm"></div><div class="tel" id="sost"></div><small>この画面をさわると もどります</small></div>
+  <div id="camv"><iframe id="camf" title="おもいでカメラ" allow="camera; microphone"></iframe><button id="camx">おわる</button></div>
   <div id="corner"></div>
 </div>
 
@@ -125,7 +131,7 @@ table.t input{width:100%}
       <p class="n">USB でつなぐと、あいさつや返事のときに首や目が動きます。1回つなぐと、次からは自動でつながります。</p>
       <div class="f"><button class="btn" id="r-con">ロボをつなぐ</button><button class="btn g" id="r-dis">はなす</button><span class="st" id="r-st">つないでいません</span></div>
       <div class="f"><button class="btn g" data-act="act ohayo">おはよう</button><button class="btn g" data-act="act seikai">せいかい</button><button class="btn g" data-act="act yobu">よぶ</button><button class="btn g" data-act="act kangae">考え中</button><button class="btn g" data-act="demo">ひととおり</button></div>
-      <div class="f"><label>ロボのボタン</label><select data-k="btnAction"><option value="talk">押すと話しかけられる</option><option value="qr">押すと QR を出す</option><option value="none">何もしない</option></select></div>
+      <div class="f"><label>ロボのボタン</label><select data-k="btnAction"><option value="talk">押すと話しかけられる</option><option value="qr">押すと QR を出す</option><option value="cam">押すと おもいでカメラ</option><option value="none">何もしない</option></select></div>
     </section>
 
     <section class="card">
@@ -207,11 +213,20 @@ table.t input{width:100%}
     </section>
 
     <section class="card">
+      <h2>おもいでカメラ（学校ビーリアル）</h2>
+      <p class="n">話しかけると、おもいでカメラが開きます（「いま」と「おだい」）。とった写真は、この Chromebook の写真に入って、スライドショーに出ます。カメラを使うあいだ、人が来たらあいさつ・QR カードは休みます。</p>
+      <div class="f"><label><input type="checkbox" data-k="omoideOn"> おもいでカメラを使う</label></div>
+      <div class="f"><label>開く言葉</label><input type="text" data-k="omoideWords"></div>
+      <div class="f"><label>だれもさわらなかったら閉じる（秒）</label><input type="number" min="30" max="1800" data-k="omoideIdle"></div>
+      <div class="f"><button class="btn g" id="o-open">ためしに開く</button></div>
+    </section>
+
+    <section class="card">
       <h2>そのほか</h2>
       <div class="f"><label>設定を開く暗証番号</label><input type="password" data-k="pin" placeholder="なし" inputmode="numeric" style="max-width:8em"></div>
       <div class="f"><button class="btn g" id="x-exp">設定を書き出す</button><label class="btn g">読みこむ<input type="file" id="x-imp" accept=".json" hidden></label><button class="btn x" id="x-reset">はじめの設定にもどす</button></div>
       <div class="f"><button class="btn" id="x-full">全画面にする</button></div>
-      <p class="n">版 1.2（2026-11-30、相談モードと心配な言葉を足した）。画面の左上のすみを2秒長押しすると、ここに来られます。</p>
+      <p class="n">版 1.3（2026-11-30、おもいでカメラを足した）。画面の左上のすみを2秒長押しすると、ここに来られます。</p>
     </section>
   </main>
 </div>
@@ -2572,6 +2587,7 @@ const DEF={
   kidGreet:'{kid}、おはよう！きてくれてうれしいな|{kid}、やっほー！今日もよろしくね',
   kidBday:'{kid}、おたんじょうび おめでとう！すてきな一年になりますように',
   kidCool:300,
+  omoideOn:true, omoideWords:'写真とって,しゃしんとって,写真撮って,カメラ,ビーリアル,おもいでカメラ,思い出カメラ', omoideIdle:180,
   soudanOn:true, soudanAI:true, soudanIdle:90,
   soudanStart:'相談,そうだん,なやみ,悩み,聞いてほしい,きいてほしい,話を聞いて',
   soudanEnd:'ありがとう,おわり,もういい,バイバイ,ばいばい,またね',
@@ -2631,7 +2647,7 @@ const robo={port:null,writer:null,ok:false,
     this.lost();},
   line(l){if(l.startsWith('R,READY')){this.send('host 1');}
     if(l.startsWith('R,READY')||l.startsWith('R,VER'))$('#r-st').textContent='つながりました（ロボの版 '+(l.split(',')[2]||'?')+'）';
-    if(l.startsWith('R,BTN')){if(S.btnAction==='talk')listen();else if(S.btnAction==='qr')showQR(S.qrs[0]);}},
+    if(l.startsWith('R,BTN')){if(S.btnAction==='talk')listen();else if(S.btnAction==='qr')showQR(S.qrs[0]);else if(S.btnAction==='cam')openOmoide();}},
   lost(){if(!this.ok)return;this.ok=false;this.writer=null;this.port=null;ui();$('#r-st').textContent='はなれました';},
   async close(){try{await this.send('host 0');await this.reader.cancel();await this.pipe;this.writer.releaseLock();await this.port.close();}catch(e){}this.lost();}
 };
@@ -2708,11 +2724,26 @@ async function soudanTurn(text){
   soudan.hist.push({role:'model',parts:[{text:out}]});
   robo.send('eye niko');say(out,{then:()=>soudanNext()});
 }
+/* ---------- おもいでカメラ ---------- */
+let omoideT=null;
+function omoideBusy(){return $('#camv').classList.contains('on');}
+function omoidePoke(){clearTimeout(omoideT);omoideT=setTimeout(closeOmoide,Math.max(30,+S.omoideIdle)*1000);}
+function openOmoide(){if(omoideBusy())return;camStop();hideQR();
+  $('#camf').src='camera.html?tayosu';$('#camv').classList.add('on');robo.send('eye niko');omoidePoke();}
+function closeOmoide(){clearTimeout(omoideT);$('#camv').classList.remove('on');$('#camf').src='about:blank';camStart();}
+$('#camx').onclick=closeOmoide;
+addEventListener('message',async e=>{const m=e.data;if(!m||m.br!=='photo'||!(m.blob instanceof Blob))return;
+  if(e.source!==$('#camf').contentWindow)return;
+  omoidePoke();
+  await addPhotos([new File([m.blob],m.name||'omoide.jpg',{type:'image/jpeg'})]);
+  say(pick('いい写真！お腹のスライドショーに入れたよ|すてきな思い出ができたね！'),{act:'act seikai'});});
+['pointerdown','keydown'].forEach(ev=>$('#camv').addEventListener(ev,omoidePoke,true));
 async function answer(text){
   const t=norm(text);
   if(sosHit(t)){if(soudan.on)soudanStop(false);robo.send('eye niko');say(S.sosSay,{then:showSOS});showSOS();return;}
   if(soudan.on){soudanTurn(text);return;}
   if(S.soudanOn&&words(S.soudanStart).some(w=>t.includes(w))){soudanStart();return;}
+  if(S.omoideOn&&words(S.omoideWords).some(w=>t.includes(w))){say('いいよ！おもいでカメラをひらくね',{act:'act ohayo',then:openOmoide});return;}
   for(const r of S.talks){const ws=(r.words||'').split(/[、,]/).map(norm).filter(Boolean);
     if(ws.some(w=>t.includes(w))){
       let q=null;if(r.qr==='*')q=findQR(text)||S.qrs[0];else if(r.qr)q=S.qrs.find(x=>x.name===r.qr);
@@ -2756,12 +2787,12 @@ const hm=s=>{const[a,b]=String(s||'0:0').split(':').map(Number);return a*60+(b||
 function nowGreet(){const d=new Date(),m=d.getHours()*60+d.getMinutes();return S.greets.find(g=>m>=hm(g.from)&&m<hm(g.to));}
 let lastGreet=0;
 function greet(force){const g=nowGreet();if(!g){return;}
-  if(!force&&(Date.now()-lastGreet<S.cool*1000||speaking||listening||soudan.on||$('#set').classList.contains('on')))return;
+  if(!force&&(Date.now()-lastGreet<S.cool*1000||speaking||listening||soudan.on||omoideBusy()||$('#set').classList.contains('on')))return;
   lastGreet=Date.now();say(pick(g.text),{act:g.act,then:()=>{if(S.listenAfterGreet)setTimeout(listen,300);}});}
 
 /* ---------- 人を見つける（カメラ） ---------- */
 let stream=null,camT=null,fd=null,prev=null,seenAt=0,present=false;
-async function camStart(){camStop();if(!S.camOn)return;
+async function camStart(){camStop();if(!S.camOn||omoideBusy())return;
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false});}
   catch(e){$('#d-st').textContent='カメラが使えません：'+e.name;return;}
   const v=$('#cam');v.srcObject=stream;await v.play().catch(()=>{});v.style.display=S.camShow?'block':'none';
@@ -2828,6 +2859,7 @@ $$('[data-act]').forEach(b=>b.onclick=()=>robo.send(b.dataset.act));
 $('#p-add').onchange=e=>addPhotos(e.target.files);$('#p-dir').onchange=e=>addPhotos(e.target.files);
 $('#p-clear').onclick=async()=>{if(!confirm('写真を全部けしますか？'))return;await new Promise(ok=>{const r=tx('readwrite').clear();r.onsuccess=r.onerror=ok;});pi=-1;await refreshPhotos();};
 $('#g-test').onclick=()=>{const g=nowGreet();if(g)say(pick(g.text),{act:g.act});else say('いまの時間のあいさつは、まだ決まっていないよ');};
+$('#o-open').onclick=()=>{closeSet();openOmoide();};
 $('#s-try').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){answer(e.target.value.trim());e.target.value='';}};
 $('#k-try').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){answer(e.target.value.trim());e.target.value='';}};
 $('#ai-test').onclick=async()=>{$('#ai-st').textContent='ためしています…';try{const a=await ai('きみの名前は？');$('#ai-st').textContent='OK：'+a;}catch(e){$('#ai-st').textContent='だめでした：'+e.message;}};
