@@ -37,10 +37,10 @@ meter{width:100%;height:18px}
 <body>
 <header>
   <h1>たよすロボ できるか確認</h1>
-  <p>お腹に入れる iPad で、ロボットに使う機能が動くかを1つずつ試します。上から順に押して、最後に「結果をコピー」して Claude に貼ってください。Safari と Bluefy の両方で開くと、くらべられます。</p>
+  <p>お腹に入れる iPad や Chromebook で、ロボットに使う機能が動くかを1つずつ試します。上から順に押して、最後に「結果をコピー」して Claude に貼ってください。iPad なら Safari と Bluefy の両方で開くと、くらべられます。</p>
 </header>
 <main>
-  <section class="card" id="c-info"><h2>0. この iPad <span class="st" id="s-info">…</span></h2>
+  <section class="card" id="c-info"><h2>0. この端末 <span class="st" id="s-info">…</span></h2>
     <div class="out" id="o-info"></div></section>
 
   <section class="card"><h2>1. 話す <span class="st" id="s-tts">まだ</span></h2>
@@ -69,6 +69,11 @@ meter{width:100%;height:18px}
     <p>まわりの Bluetooth 機器をさがす画面が出れば○（ロボはまだなくてよい。出たら「キャンセル」でよい）。</p>
     <div class="row"><button id="b-ble">さがす画面を出す</button></div>
     <div class="out" id="o-ble"></div></section>
+
+  <section class="card"><h2>5b. USB（ロボとケーブルでつなぐ） <span class="st" id="s-usb">まだ</span></h2>
+    <p>Chromebook 用。つなぐ機器を選ぶ画面が出れば○（ロボはまだなくてよい。出たら「キャンセル」でよい）。</p>
+    <div class="row"><button id="b-usb">えらぶ画面を出す</button></div>
+    <div class="out" id="o-usb"></div></section>
 
   <section class="card"><h2>6. 写真のスライドショー <span class="st" id="s-photo">まだ</span></h2>
     <p>写真を何まいか選ぶと、横向きの画面いっぱいに切りかわります。画面をさわると終わります。</p>
@@ -2401,7 +2406,7 @@ var qrcode = function() {
 <script>
 (function(){
   var R = {};
-  var NAMES = {info:'0 この iPad',tts:'1 話す',asr:'2 聞きとる',mic:'3 マイク',cam:'4 カメラ',ble:'5 Bluetooth',photo:'6 写真',qr:'7 QR',net:'8 ネット',wake:'9 つきっぱなし'};
+  var NAMES = {info:'0 この端末',tts:'1 話す',asr:'2 聞きとる',mic:'3 マイク',cam:'4 カメラ',ble:'5 Bluetooth',usb:'5b USB',photo:'6 写真',qr:'7 QR',net:'8 ネット',wake:'9 つきっぱなし'};
   function $(id){return document.getElementById(id);}
   function set(key, state, text){
     var el = $('s-'+key); var label = {ok:'○ できた',ng:'× だめ',mid:'△ 一部'}[state] || state;
@@ -2421,13 +2426,15 @@ var qrcode = function() {
     if (/CriOS/.test(ua)) return 'Chrome(iOS)';
     if (/FxiOS/.test(ua)) return 'Firefox(iOS)';
     if (navigator.bluetooth && /Mac|iPad|iPhone/.test(ua)) return 'Bluetooth対応ブラウザ(Bluefyかも)';
-    if (/Safari/.test(ua) && /Mac|iPad|iPhone/.test(ua)) return 'Safari';
+    if (/Safari/.test(ua) && /Mac|iPad|iPhone/.test(ua) && !/Chrome/.test(ua)) return 'Safari';
+    if (/CrOS/.test(ua)) return 'Chromebook';
+    if (/Chrome/.test(ua)) return 'Chrome';
     return 'そのほか';
   }
   // 0
   (function(){
     var ua = navigator.userAgent;
-    var m = ua.match(/OS (\d+)[_.](\d+)/) || ua.match(/Version\/(\d+)\.(\d+)/);
+    var m = ua.match(/OS (\d+)[_.](\d+)/) || ua.match(/Version\/(\d+)\.(\d+)/) || ua.match(/Chrome\/(\d+)\.(\d+)/);
     var os = m ? (m[1] + '.' + m[2]) : '不明';
     var t = 'ブラウザ：' + browserName() + '／OS：' + os + '／画面：' + screen.width + '×' + screen.height + '／https：' + (location.protocol==='https:'?'はい':'いいえ(' + location.protocol + ')');
     set('info', location.protocol==='https:' ? 'ok' : 'mid', t);
@@ -2492,6 +2499,12 @@ var qrcode = function() {
       if (e.name === 'NotFoundError' || /cancel/i.test(e.message)) set('ble','ok','さがす画面が出た（キャンセル）');
       else set('ble','ng','エラー：' + e.name + ' ' + e.message);
     });
+  };
+  // 5b USB
+  $('b-usb').onclick = function(){
+    if (!navigator.serial) { set('usb','ng','このブラウザは USB でつなげない（iPad はふつう。Chromebook で試す）'); return; }
+    navigator.serial.requestPort().then(function(){ set('usb','ok','えらぶ画面が出た（えらんだ）'); })
+      .catch(function(e){ if (e.name === 'NotFoundError') set('usb','ok','えらぶ画面が出た（キャンセル）'); else set('usb','ng','エラー：' + e.name + ' ' + e.message); });
   };
   // 6 写真
   var shots = [], si = 0, timer = null;
