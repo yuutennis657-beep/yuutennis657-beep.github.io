@@ -42,6 +42,7 @@
 
 #include <ESP32Servo.h>
 #include <Arduino_GFX_Library.h>
+#include "robo_types.h"
 
 #define FW_VERSION "2.0"
 
@@ -101,7 +102,7 @@ void motionTick() {
 }
 
 // ---------------- 目 ----------------
-enum Eye { FUTSUU, NIKO, BIKKURI, NEMUI, OYASUMI, HEART, KIRA, KANGAE, KYORO, WINK, EYE_N };
+// （enum Eye は robo_types.h）
 const char *EYE_NAMES[EYE_N] = {"futsuu", "niko", "bikkuri", "nemui", "oyasumi", "heart", "kira", "kangae", "kyoro", "wink"};
 Eye eyeMode = FUTSUU;
 float gx = 0, gy = 0, tgx = 0, tgy = 0;   // 視線（−1〜1）
@@ -216,7 +217,7 @@ bool setEye(const char *n) {
 }
 
 // ---------------- ブザー ----------------
-struct Beep { const char *name; const uint16_t *pat; uint8_t n; };
+// （struct Beep は robo_types.h）
 const uint16_t B_PI[] = {80}, B_PIPI[] = {70, 70, 70}, B_PII[] = {400}, B_BUBU[] = {250, 120, 250};
 const Beep BEEPS[] = {{"pi", B_PI, 1}, {"pipi", B_PIPI, 3}, {"pii", B_PII, 1}, {"bubu", B_BUBU, 3}};
 const Beep *bp = nullptr; uint8_t bpI = 0; uint32_t bpT = 0;
@@ -235,7 +236,7 @@ void beepTick() {
 
 // ---------------- しぐさ（うで・首・目のセット） ----------------
 // 1つの段：[ms, 左うで, 右うで, 首（−1〜1、NAN=そのまま）, 目, 音]
-struct Step { uint16_t ms; float l, r, n; const char *eye; const char *beep; };
+// （struct Step は robo_types.h）
 #define _ NAN
 const Step A_OHAYO[]   = {{400, 0, 150, .3, "niko", "pi"}, {250, _, 120, _, 0, 0}, {250, _, 150, _, 0, 0}, {250, _, 120, _, 0, 0}, {250, _, 150, _, 0, 0}, {500, 0, 0, 0, "futsuu", 0}};
 const Step A_BAIBAI[]  = {{400, 150, 0, -.3, "wink", 0}, {220, 125, _, _, 0, 0}, {220, 150, _, _, 0, 0}, {220, 125, _, _, 0, 0}, {220, 150, _, _, 0, 0}, {500, 0, 0, 0, "futsuu", 0}};
@@ -255,7 +256,7 @@ const Step P_KURU[]  = {{500, 40, 40, 1, 0, 0}, {500, _, _, -1, 0, 0}, {400, 0, 
 const Step P_SOPPO[] = {{500, _, _, 1, "nemui", 0}, {1200, _, _, _, 0, 0}, {500, _, _, 0, "futsuu", 0}};
 const Step P_PURU[]  = {{80, _, _, .1, 0, 0}, {80, _, _, -.1, 0, 0}, {80, _, _, .1, 0, 0}, {80, _, _, -.1, 0, 0}, {80, _, _, .1, 0, 0}, {200, _, _, 0, 0, 0}};
 #undef _
-struct Seq { const char *name; const Step *s; uint8_t n; };
+// （struct Seq は robo_types.h）
 #define SQ(nm, a) {nm, a, CNT(a)}
 const Seq ACTS[]  = {SQ("ohayo", A_OHAYO), SQ("baibai", A_BAIBAI), SQ("seikai", A_SEIKAI), SQ("zannen", A_ZANNEN), SQ("kangae", A_KANGAE),
                      SQ("nadenade", A_NADE), SQ("bikkuri", A_BIKKURI), SQ("oyasumi", A_OYASUMI), SQ("yobu", A_YOBU)};
