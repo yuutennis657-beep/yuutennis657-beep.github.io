@@ -10,6 +10,7 @@
   ・Chromebook C11 を横向きでロボのお腹に入れて、この1枚を Chrome で開くだけで動く
   ・思い出写真のスライドショー / 人が来たらあいさつ / QR コード / 話しかけると返事
   ・ロボ（ESP32）を USB でつなぐと、たよすロボ Lv1 と同じ言葉（act ohayo など）で動く。つながなくても画面だけで動く
+  ・名前カード：番号だけ入った QR（TAYOSU:01 など）をカメラに見せると名前を呼ぶ。誕生日はお祝い（版1.1）
   ・設定：画面の左上のすみを 2秒長押し（または キーボードの S）
   ※実機未検証。うまく動かないところは、画面の様子を写真で送ってください。
 -->
@@ -73,6 +74,11 @@ table.t input{width:100%}
 .st{font-size:14px;color:var(--sub)}
 .wide{grid-column:1/-1}
 #greets input[type=time]{width:7.2em}#greets td:nth-child(3){width:45%}
+#kids td:nth-child(1){width:5em}#kids td:nth-child(3){width:8em}
+#cards{display:none}
+@media print{body>*{display:none!important}html,body{height:auto;overflow:visible;background:#fff}#cards{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6mm;padding:6mm}
+.kc{border:1.5px dashed #999;border-radius:4mm;padding:4mm;text-align:center;break-inside:avoid;font-family:"Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif}
+.kc img{width:40mm;height:40mm;image-rendering:pixelated}.kc b{display:block;font-size:14pt;margin-top:2mm}.kc small{display:block;font-size:9pt;color:#555}}
 </style>
 </head>
 <body>
@@ -90,6 +96,7 @@ table.t input{width:100%}
   <div id="corner"></div>
 </div>
 
+<div id="cards"></div>
 <div id="set">
   <header><h1>たよす マスコット 設定</h1><span class="st">変えたところはすぐ保存されます</span><button class="btn" id="close">もどる</button></header>
   <main>
@@ -139,6 +146,16 @@ table.t input{width:100%}
     </section>
 
     <section class="card wide">
+      <h2>名前カード（QR）</h2>
+      <p class="n">一人ずつの QR カードをお腹のカメラに見せると、名前を呼んであいさつします。誕生日の日はお祝いします。QR の中には<b>番号だけ</b>が入ります（名前と誕生日はこの Chromebook の中だけ）。カメラは「人が来たらあいさつ」で「カメラを使う」をオンにしてください。</p>
+      <table class="t" id="kids"><tr><td>番号</td><td>呼ぶ名前（ひらがながきれいに読めます）</td><td>誕生日（月-日）</td><td></td></tr></table>
+      <div class="f"><button class="btn g" id="c-add">行を足す</button><label><input type="checkbox" data-k="cardName"> カードに名前も印刷する</label><button class="btn" id="c-print">カードを印刷</button></div>
+      <div class="f"><label>あいさつ（{kid} で名前）</label><input type="text" data-k="kidGreet"></div>
+      <div class="f"><label>誕生日の日</label><input type="text" data-k="kidBday"></div>
+      <div class="f"><label>同じ人にもう一度あいさつするまで（秒）</label><input type="number" min="10" max="3600" data-k="kidCool"><span class="st" id="c-st"></span></div>
+    </section>
+
+    <section class="card wide">
       <h2>会話の表（言葉と返事）</h2>
       <p class="n">聞きとった文に「言葉」のどれかが入っていたら、その返事をします。上の行ほど先に調べます。返事を「|」で区切ると、その中からランダムに1つ。{time} {date} {day} {name} が使えます。</p>
       <table class="t" id="talks"><tr><td style="width:24%">言葉（、で区切る）</td><td>返事</td><td style="width:12%">動き</td><td style="width:12%">QR を出す</td><td></td></tr></table>
@@ -162,7 +179,7 @@ table.t input{width:100%}
       <div class="f"><label>設定を開く暗証番号</label><input type="password" data-k="pin" placeholder="なし" inputmode="numeric" style="max-width:8em"></div>
       <div class="f"><button class="btn g" id="x-exp">設定を書き出す</button><label class="btn g">読みこむ<input type="file" id="x-imp" accept=".json" hidden></label><button class="btn x" id="x-reset">はじめの設定にもどす</button></div>
       <div class="f"><button class="btn" id="x-full">全画面にする</button></div>
-      <p class="n">版 1.0（2026-11-30）。画面の左上のすみを2秒長押しすると、ここに来られます。</p>
+      <p class="n">版 1.1（2026-11-30、名前カード QR を足した）。画面の左上のすみを2秒長押しすると、ここに来られます。</p>
     </section>
   </main>
 </div>
@@ -2517,7 +2534,12 @@ const DEF={
   fallback:'うーん、それはまだ知らないんだ。先生に聞いてみてね',
   aiOn:false, aiKey:'', aiModel:'gemini-2.5-flash',
   aiPersona:'あなたは小学校のマスコットキャラクター「たよす」です。子どもにやさしく、ひらがな多めの日本語で、1〜2文（60文字以内）で答えます。こわい話・個人情報・まちがいやすい事実は答えず、先生に聞くようにすすめます。',
-  pin:''
+  pin:'',
+  kids:[{no:'01',name:'れいのこ',bday:'12-01'}],
+  cardName:true,
+  kidGreet:'{kid}、おはよう！きてくれてうれしいな|{kid}、やっほー！今日もよろしくね',
+  kidBday:'{kid}、おたんじょうび おめでとう！すてきな一年になりますように',
+  kidCool:300
 };
 let S;
 function load(){try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem('tayosu-mascot')||'{}'));}catch(e){S=structuredClone(DEF);}}
@@ -2672,7 +2694,9 @@ async function camStart(){camStop();if(!S.camOn)return;
   fd=null;if(S.detect==='auto'&&'FaceDetector' in window){try{fd=new FaceDetector({fastMode:true,maxDetectedFaces:3});}catch(e){fd=null;}}
   $('#d-st').textContent=fd?'顔で見つけます':'動きで見つけます';ui();
   const c=document.createElement('canvas');c.width=64;c.height=48;const x=c.getContext('2d',{willReadFrequently:true});
+  let bd=null;if('BarcodeDetector' in window){try{bd=new BarcodeDetector({formats:['qr_code']});}catch(e){bd=null;}}
   camT=setInterval(async()=>{if(v.readyState<2)return;let hit=false;
+    if(bd&&S.kids.length){try{const cs=await bd.detect(v);for(const c of cs){const m=/^TAYOSU:(\w+)$/.exec(c.rawValue||'');if(m)kidSeen(m[1]);}}catch(e){}}
     if(fd){try{const f=await fd.detect(v);hit=f.some(o=>o.boundingBox.width>v.videoWidth*0.12);}catch(e){fd=null;}}
     else{x.drawImage(v,0,0,64,48);const d=x.getImageData(0,0,64,48).data;let diff=0;
       if(prev){for(let i=0;i<d.length;i+=4)diff+=Math.abs(d[i+1]-prev[i+1])>30?1:0;}prev=new Uint8ClampedArray(d);
@@ -2681,6 +2705,13 @@ async function camStart(){camStop();if(!S.camOn)return;
     if(hit){if(!present&&now-seenAt>4000)greet(false);present=true;seenAt=now;}
     else if(now-seenAt>4000)present=false;
   },400);}
+const kidLast={};
+function kidSeen(no){const k=S.kids.find(x=>x.no===no);if(!k||speaking||$('#set').classList.contains('on'))return;
+  const now=Date.now();if(now-(kidLast[no]||0)<S.kidCool*1000)return;kidLast[no]=now;lastGreet=now;
+  const d=new Date(),md=String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const b=(k.bday||'').replace(/^(\d)-/,'0$1-').replace(/-(\d)$/,'-0$1');
+  const bday=b===md;
+  say(pick(bday?S.kidBday:S.kidGreet).replace(/\{kid\}/g,k.name||'きみ'),{act:bday?'act seikai':'act ohayo'});}
 function camStop(){clearInterval(camT);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;prev=null;$('#cam').style.display='none';ui();}
 
 /* ---------- 画面の上のほう ---------- */
@@ -2712,6 +2743,8 @@ function table(id,key,cols,blank){const T=$('#'+id);T.querySelectorAll('tr:not(:
 function renderSet(){bindSimple();loadVoices();
   $('#g-add').onclick=table('greets','greets',[{k:'from',type:'time'},{k:'to',type:'time'},{k:'text'},{k:'act',type:'act'}],{from:'',to:'',text:'',act:''});
   $('#q-add').onclick=table('qrs','qrs',[{k:'name'},{k:'text'},{k:'words'}],{name:'',text:'',words:''});
+  $('#c-add').onclick=table('kids','kids',[{k:'no'},{k:'name'},{k:'bday'}],{no:String(S.kids.length+1).padStart(2,'0'),name:'',bday:''});
+  $('#c-st').textContent='BarcodeDetector' in window?'この Chrome は QR を読めます':'この Chrome は QR を読めません（Chromebook の Chrome なら読めるはず）';
   $('#k-add').onclick=table('talks','talks',[{k:'words'},{k:'reply'},{k:'act',type:'act'},{k:'qr'}],{words:'',reply:'',act:'',qr:''});
   $('#r-st').textContent=robo.ok?'つながっています':'つないでいません';}
 $('#voice').onchange=e=>{S.voiceURI=e.target.value;save();};
@@ -2726,6 +2759,9 @@ $('#ai-test').onclick=async()=>{$('#ai-st').textContent='ためしています�
 $('#x-exp').onclick=()=>{const o=structuredClone(S);o.aiKey='';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='tayosu-mascot-settings.json';a.click();};
 $('#x-imp').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());const key=S.aiKey;S=Object.assign(structuredClone(DEF),o);if(!S.aiKey)S.aiKey=key;save();renderSet();}catch(err){alert('読みこめませんでした');}};
 $('#x-reset').onclick=()=>{if(!confirm('設定をはじめにもどしますか？（写真はそのまま）'))return;const key=S.aiKey;S=structuredClone(DEF);S.aiKey=key;save();renderSet();};
+$('#c-print').onclick=()=>{const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  $('#cards').innerHTML=S.kids.filter(k=>k.no).map(k=>`<div class="kc"><img src="${qrURL('TAYOSU:'+k.no)}" alt=""><b>${S.cardName?esc(k.name):'&nbsp;'}</b><small>${esc(S.name)} カード ${esc(k.no)}</small></div>`).join('');
+  setTimeout(()=>print(),300);};
 $('#x-full').onclick=()=>document.documentElement.requestFullscreen?.();
 
 /* ---------- はじまり ---------- */
