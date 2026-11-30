@@ -1,0 +1,11 @@
+{
+  "name": "たよすロボ Lv1",
+  "version": "1.0",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [{ "path": "firmware/tayosu_robo.bin", "offset": 0 }]
+    }
+  ]
+}
