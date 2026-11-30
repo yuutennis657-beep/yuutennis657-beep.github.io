@@ -94,14 +94,15 @@ table{border-collapse:collapse;font-size:15px}td{border-bottom:1px solid var(--l
 
   <section class="card">
     <h2>今日の部品でのつなぎ方</h2>
+    <img src="tsunagikata.png" alt="つなぎ方の図" style="width:100%;border-radius:10px;border:1px solid var(--line);margin-bottom:8px">
     <table>
       <tr><td>サーボ SG90 オレンジ</td><td>→ GPIO 13</td></tr>
       <tr><td>サーボ 赤</td><td>→ 5V</td></tr>
       <tr><td>サーボ 茶</td><td>→ GND</td></tr>
       <tr><td>コンデンサ 1000µF</td><td>→ サーボの赤と茶の間（この ES 型は向きなし）</td></tr>
       <tr><td>2色LED いちばん長い足</td><td>→ GND</td></tr>
-      <tr><td>2色LED 赤の足</td><td>→ 220Ω → GPIO 25</td></tr>
-      <tr><td>2色LED 緑の足</td><td>→ 220Ω → GPIO 33</td></tr>
+      <tr><td>2色LED 赤の足</td><td>→ 200Ω → GPIO 25</td></tr>
+      <tr><td>2色LED 緑の足</td><td>→ 200Ω → GPIO 33</td></tr>
       <tr><td>ボタン</td><td>→ GPIO 27 と GND の間</td></tr>
       <tr><td>ブザー ＋（長い足）</td><td>→ GPIO 26、もう1本 → GND</td></tr>
     </table>
