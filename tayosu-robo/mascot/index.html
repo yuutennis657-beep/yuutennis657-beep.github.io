@@ -109,7 +109,7 @@ table.t input{width:100%}
   <div id="qrv"><div class="box"><img id="qrimg" alt="QRコード"></div><div><h2 id="qrt"></h2><p id="qru"></p><div class="bar"><i id="qrbar"></i></div></div></div>
   <div id="mode">そうだん中（「ありがとう」でおわり）</div>
   <div id="sos"><div class="m" id="sosm"></div><div class="tel" id="sost"></div><small>この画面をさわると もどります</small></div>
-  <div id="camv"><iframe id="camf" title="おもいでカメラ" allow="camera; microphone"></iframe><button id="camx">おわる</button></div>
+  <div id="camv"><iframe id="camf" name="tayosu" title="おもいでカメラ" allow="camera; microphone"></iframe><button id="camx">おわる</button></div>
   <div id="corner"></div>
 </div>
 
@@ -184,6 +184,7 @@ table.t input{width:100%}
       <h2>AI で返事（なくても動きます）</h2>
       <p class="n">表に合わないときだけ、Google の Gemini に返事を作ってもらいます。学校のルールで使ってよいか確かめてから入れてください。キーはこの端末の中だけに保存されます。</p>
       <div class="f"><label><input type="checkbox" data-k="aiOn"> AI を使う</label></div>
+      <p class="n">GAS で動かすときは、キーはここに入れず、GAS の「プロジェクトの設定 → スクリプト プロパティ」に GEMINI_KEY として入れます（子どもの端末にキーが残りません）。<span id="ai-gas"></span></p>
       <div class="f"><label>API キー</label><input type="password" data-k="aiKey" autocomplete="off"></div>
       <div class="f"><label>モデル</label><input type="text" data-k="aiModel"></div>
       <div class="f"><label>キャラの説明</label></div>
@@ -215,7 +216,7 @@ table.t input{width:100%}
     <section class="card">
       <h2>おもいでカメラ（学校ビーリアル）</h2>
       <p class="n">話しかけると、おもいでカメラが開きます（「いま」と「おだい」）。とった写真は、この Chromebook の写真に入って、スライドショーに出ます。カメラを使うあいだ、人が来たらあいさつ・QR カードは休みます。</p>
-      <div class="f"><label><input type="checkbox" data-k="omoideOn"> おもいでカメラを使う</label></div>
+      <div class="f"><label><input type="checkbox" data-k="omoideOn"> おもいでカメラを使う</label><label><input type="checkbox" data-k="omoideDrive"> GAS のときはドライブの「たよす おもいで」にも入れる</label></div>
       <div class="f"><label>開く言葉</label><input type="text" data-k="omoideWords"></div>
       <div class="f"><label>だれもさわらなかったら閉じる（秒）</label><input type="number" min="30" max="1800" data-k="omoideIdle"></div>
       <div class="f"><button class="btn g" id="o-open">ためしに開く</button></div>
@@ -226,7 +227,7 @@ table.t input{width:100%}
       <div class="f"><label>設定を開く暗証番号</label><input type="password" data-k="pin" placeholder="なし" inputmode="numeric" style="max-width:8em"></div>
       <div class="f"><button class="btn g" id="x-exp">設定を書き出す</button><label class="btn g">読みこむ<input type="file" id="x-imp" accept=".json" hidden></label><button class="btn x" id="x-reset">はじめの設定にもどす</button></div>
       <div class="f"><button class="btn" id="x-full">全画面にする</button></div>
-      <p class="n">版 1.3（2026-11-30、おもいでカメラを足した）。画面の左上のすみを2秒長押しすると、ここに来られます。</p>
+      <p class="n">版 1.4（2026-11-30、GAS で動かせるようにした）。画面の左上のすみを2秒長押しすると、ここに来られます。</p>
     </section>
   </main>
 </div>
@@ -2587,7 +2588,7 @@ const DEF={
   kidGreet:'{kid}、おはよう！きてくれてうれしいな|{kid}、やっほー！今日もよろしくね',
   kidBday:'{kid}、おたんじょうび おめでとう！すてきな一年になりますように',
   kidCool:300,
-  omoideOn:true, omoideWords:'写真とって,しゃしんとって,写真撮って,カメラ,ビーリアル,おもいでカメラ,思い出カメラ', omoideIdle:180,
+  omoideOn:true, omoideDrive:true, omoideWords:'写真とって,しゃしんとって,写真撮って,カメラ,ビーリアル,おもいでカメラ,思い出カメラ', omoideIdle:180,
   soudanOn:true, soudanAI:true, soudanIdle:90,
   soudanStart:'相談,そうだん,なやみ,悩み,聞いてほしい,きいてほしい,話を聞いて',
   soudanEnd:'ありがとう,おわり,もういい,バイバイ,ばいばい,またね',
@@ -2604,6 +2605,18 @@ let S;
 function load(){try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem('tayosu-mascot')||'{}'));}catch(e){S=structuredClone(DEF);}}
 function save(){try{localStorage.setItem('tayosu-mascot',JSON.stringify(S));}catch(e){}}
 load();
+
+/* ---------- GAS で動かすとき（GAS の画面から開いた べつの まど）。サーバの仕事は、もとの GAS の まどに たのむ ---------- */
+const GASM=!!(window.opener&&String(window.name).indexOf('tayosu-')===0);
+const rpcW={};let rpcN=0;
+function server(fn,...args){return new Promise((ok,ng)=>{
+  if(!GASM||!window.opener||window.opener.closed)return ng(new Error('GAS の まどが とじています'));
+  const id=++rpcN;rpcW[id]={ok,ng};setTimeout(()=>{if(rpcW[id]){delete rpcW[id];ng(new Error('へんじがない'));}},60000);
+  window.opener.postMessage({tb:'call',id,fn,args},'*');});}
+addEventListener('message',e=>{const m=e.data||{};
+  if(GASM&&e.source===window.opener&&m.tb==='ret'&&rpcW[m.id]){const w=rpcW[m.id];delete rpcW[m.id];m.ok?w.ok(m.val):w.ng(new Error(m.err));}});
+let gasAI=false;
+const aiReady=()=>!!(S.aiOn&&(GASM?gasAI:S.aiKey));
 
 /* ---------- ことば ---------- */
 const pick=t=>{const a=String(t).split('|').map(s=>s.trim()).filter(Boolean);return a[Math.floor(Math.random()*a.length)]||'';};
@@ -2719,7 +2732,7 @@ async function soudanTurn(text){
   soudan.hist.push({role:'user',parts:[{text}]});soudan.hist=soudan.hist.slice(-12);
   robo.send('eye kangae');$('#bubble').textContent='うん、うん…';$('#bubble').classList.add('on');
   let out='';
-  if(S.soudanAI&&S.aiOn&&S.aiKey&&navigator.onLine){try{out=await ai(null,{persona:S.soudanPersona,contents:soudan.hist,max:260,cut:160});}catch(e){console.warn(e);}}
+  if(S.soudanAI&&aiReady()&&navigator.onLine){try{out=await ai(null,{persona:S.soudanPersona,contents:soudan.hist,max:260,cut:160});}catch(e){console.warn(e);}}
   if(!out)out=pick(S.soudanListen);
   soudan.hist.push({role:'model',parts:[{text:out}]});
   robo.send('eye niko');say(out,{then:()=>soudanNext()});
@@ -2728,14 +2741,18 @@ async function soudanTurn(text){
 let omoideT=null;
 function omoideBusy(){return $('#camv').classList.contains('on');}
 function omoidePoke(){clearTimeout(omoideT);omoideT=setTimeout(closeOmoide,Math.max(30,+S.omoideIdle)*1000);}
-function openOmoide(){if(omoideBusy())return;camStop();hideQR();
-  $('#camf').src='camera.html?tayosu';$('#camv').classList.add('on');robo.send('eye niko');omoidePoke();}
+let camURL=null;
+async function openOmoide(){if(omoideBusy())return;
+  if(GASM&&!camURL){try{camURL=URL.createObjectURL(new Blob([await server('src','camera')],{type:'text/html'}));}catch(e){say('カメラが ひらけなかったよ');return;}}
+  camStop();hideQR();
+  $('#camf').src=GASM?camURL:'camera.html?tayosu';$('#camv').classList.add('on');robo.send('eye niko');omoidePoke();}
 function closeOmoide(){clearTimeout(omoideT);$('#camv').classList.remove('on');$('#camf').src='about:blank';camStart();}
 $('#camx').onclick=closeOmoide;
 addEventListener('message',async e=>{const m=e.data;if(!m||m.br!=='photo'||!(m.blob instanceof Blob))return;
   if(e.source!==$('#camf').contentWindow)return;
   omoidePoke();
   await addPhotos([new File([m.blob],m.name||'omoide.jpg',{type:'image/jpeg'})]);
+  if(GASM&&S.omoideDrive){const fr=new FileReader();fr.onload=()=>server('savePhoto',fr.result,m.name||'omoide.jpg').catch(e=>console.warn(e));fr.readAsDataURL(m.blob);}
   say(pick('いい写真！お腹のスライドショーに入れたよ|すてきな思い出ができたね！'),{act:'act seikai'});});
 ['pointerdown','keydown'].forEach(ev=>$('#camv').addEventListener(ev,omoidePoke,true));
 async function answer(text){
@@ -2749,11 +2766,13 @@ async function answer(text){
       let q=null;if(r.qr==='*')q=findQR(text)||S.qrs[0];else if(r.qr)q=S.qrs.find(x=>x.name===r.qr);
       say(pick(r.reply),{act:r.act,then:()=>q&&showQR(q)});return;}}
   const q=findQR(text);if(q){say(`${q.name}のQRコードだよ`,{then:()=>showQR(q)});return;}
-  if(S.aiOn&&S.aiKey&&navigator.onLine){robo.send('act kangae');$('#bubble').textContent='かんがえ中…';$('#bubble').classList.add('on');
+  if(aiReady()&&navigator.onLine){robo.send('act kangae');$('#bubble').textContent='かんがえ中…';$('#bubble').classList.add('on');
     try{say(await ai(text));return;}catch(e){console.warn(e);}}
   say(pick(S.fallback),{act:'pose kyoro'});
 }
 async function ai(text,o={}){
+  if(GASM){const out=await server('ai',fill(o.persona||S.aiPersona)+`（いまは${fill('{date}{day}{time}')}）`,o.contents||[{role:'user',parts:[{text}]}],o.max||200);
+    if(!out)throw new Error('AI 空');return String(out).slice(0,o.cut||120);}
   const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(S.aiModel)}:generateContent`;
   const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),12000);
   const r=await fetch(url,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.aiKey},
@@ -2820,7 +2839,7 @@ function kidSeen(no){const k=S.kids.find(x=>x.no===no);if(!k||speaking||soudan.o
 function camStop(){clearInterval(camT);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;prev=null;$('#cam').style.display='none';ui();}
 
 /* ---------- 画面の上のほう ---------- */
-function ui(){$('#i-robo').classList.toggle('off',!robo.ok);$('#i-cam').classList.toggle('off',!stream);$('#i-ai').classList.toggle('off',!(S.aiOn&&S.aiKey));}
+function ui(){$('#i-robo').classList.toggle('off',!robo.ok);$('#i-cam').classList.toggle('off',!stream);$('#i-ai').classList.toggle('off',!aiReady());}
 function tick(){const d=new Date();$('#clock').innerHTML=`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}<small>${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）</small>`;}
 setInterval(tick,10000);tick();
 function alertBox(t){say(t);}
@@ -2872,6 +2891,7 @@ $('#c-print').onclick=()=>{const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.c
 $('#x-full').onclick=()=>document.documentElement.requestFullscreen?.();
 
 /* ---------- はじまり ---------- */
+if(GASM){server('hasAI').then(v=>{gasAI=!!v;ui();const e=document.querySelector('#ai-gas');if(e)e.textContent=v?'（GAS にキーが入っています）':'（GAS にキーがまだありません）';}).catch(()=>{});}
 (async()=>{try{await idb();await refreshPhotos();}catch(e){console.warn(e);}
   if(!photos.length)nextSlide();ui();robo.auto();camStart();
   // 決まった時刻をまたいだら、だれもいなくても1回だけあいさつ（朝いちばんなど）は、しない：人が来たときだけ話す

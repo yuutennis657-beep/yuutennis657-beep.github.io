@@ -566,14 +566,14 @@ window.BR_BG = {
   let failed = null;   // 送れなかった1まい（もう一度 送る）
 
   // たよすマスコットのお腹の中で開いたとき（camera.html?tayosu）：とった写真は たよすに わたして スライドショーへ
-  const TAYOSU = window.parent !== window && new URLSearchParams(location.search).has('tayosu');
+  const TAYOSU = window.parent !== window && (new URLSearchParams(location.search).has('tayosu') || window.name === 'tayosu');
   if (TAYOSU) { const st = document.createElement('style'); st.textContent = '#br-tab-hiroba{display:none!important}#br-place{display:none!important}'; document.head.appendChild(st); }
   function save() {
     const d = new Date(), p = n => String(n).padStart(2, '0');
     const day = `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
     const name = (shotOdai ? `おだい_${shotOdai.k}_` : 'おもいで_') + day + '.jpg';
     if (TAYOSU) {
-      result.toBlob(b => { try { window.parent.postMessage({br:'photo', blob:b, name}, location.origin === 'null' ? '*' : location.origin); } catch (e) { console.error(e); }
+      result.toBlob(b => { try { window.parent.postMessage({br:'photo', blob:b, name}, (location.origin && location.origin !== 'null') ? location.origin : '*'); } catch (e) { console.error(e); }
         toast('たよすの おなかに 入れたよ'); start(); }, 'image/jpeg', 0.9);
       return;
     }
