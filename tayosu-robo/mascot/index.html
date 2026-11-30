@@ -10,6 +10,7 @@
   ・Chromebook C11 を横向きでロボのお腹に入れて、この1枚を Chrome で開くだけで動く
   ・思い出写真のスライドショー / 人が来たらあいさつ / QR コード / 話しかけると返事
   ・ロボ（ESP32）を USB でつなぐと、たよすロボ Lv1 と同じ言葉（act ohayo など）で動く。つながなくても画面だけで動く
+  ・相談モード：「相談していい？」で始まり何往復も話す。心配な言葉は AI に送らず先生につなぎ、SOS ダイヤルを出す（版1.2）
   ・名前カード：番号だけ入った QR（TAYOSU:01 など）をカメラに見せると名前を呼ぶ。誕生日はお祝い（版1.1）
   ・設定：画面の左上のすみを 2秒長押し（または キーボードの S）
   ※実機未検証。うまく動かないところは、画面の様子を写真で送ってください。
@@ -47,6 +48,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:"Hira
 #qrv .bar{height:8px;background:#eadfce;border-radius:9px;margin-top:24px;overflow:hidden}
 #qrv .bar i{display:block;height:100%;background:var(--ac);width:100%}
 #corner{position:absolute;top:0;left:0;width:90px;height:90px;z-index:5}
+#mode{position:absolute;top:56px;left:20px;font-size:18px;font-weight:bold;color:#fff;background:#2f8f46;border-radius:99px;padding:6px 16px;display:none}
+#mode.on{display:block}
+#sos{position:absolute;inset:0;background:#fff8ec;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px;z-index:6;gap:18px}
+#sos.on{display:flex}
+#sos .m{font-size:40px;font-weight:bold;line-height:1.5;color:#3a2a1c;white-space:pre-line}
+#sos .tel{font-size:30px;background:#fff;border:3px solid #b5652b;border-radius:20px;padding:14px 28px;color:#3a2a1c}
+#sos .tel b{display:block;font-size:52px;letter-spacing:.04em}
+#sos small{font-size:18px;color:#7a6a5a}
 #cam{position:absolute;right:20px;top:90px;width:200px;border-radius:10px;display:none;border:2px solid #fff}
 /* 設定 */
 #set{position:fixed;inset:0;background:var(--bg);display:none;overflow:auto;z-index:20;font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px}
@@ -93,6 +102,8 @@ table.t input{width:100%}
   <div id="heard"></div>
   <button id="talk">🎤 はなしかける</button>
   <div id="qrv"><div class="box"><img id="qrimg" alt="QRコード"></div><div><h2 id="qrt"></h2><p id="qru"></p><div class="bar"><i id="qrbar"></i></div></div></div>
+  <div id="mode">そうだん中（「ありがとう」でおわり）</div>
+  <div id="sos"><div class="m" id="sosm"></div><div class="tel" id="sost"></div><small>この画面をさわると もどります</small></div>
   <div id="corner"></div>
 </div>
 
@@ -174,12 +185,33 @@ table.t input{width:100%}
       <div class="f"><button class="btn g" id="ai-test">ためす</button><span class="st" id="ai-st"></span></div>
     </section>
 
+    <section class="card wide">
+      <h2>相談モード（たよすに相談）</h2>
+      <p class="n">「たよす、相談していい？」などで始まり、何往復も話せます。たよすは気持ちを聞きかえして、小さなアイデアを1つだけ言います。話した中身はこの画面にも Chromebook にも残しません（AI を使うときは Google に送られます）。AI を使わないときは、聞き役の返事だけをします。</p>
+      <div class="f"><label><input type="checkbox" data-k="soudanOn"> 相談モードを使う</label><label><input type="checkbox" data-k="soudanAI"> 相談で AI（Gemini）を使う</label><label>だまっていたら おわる（秒）</label><input type="number" min="20" max="600" data-k="soudanIdle"></div>
+      <div class="f"><label>はじまりの言葉</label><input type="text" data-k="soudanStart"></div>
+      <div class="f"><label>おわりの言葉</label><input type="text" data-k="soudanEnd"></div>
+      <div class="f"><label>はじめに言うこと</label><input type="text" data-k="soudanHello"></div>
+      <div class="f"><label>おわりに言うこと</label><input type="text" data-k="soudanBye"></div>
+      <div class="f"><label>AI なしの返事（| で区切る）</label><input type="text" data-k="soudanListen"></div>
+      <div class="f"><label>相談のときのキャラの説明（AI 用）</label></div>
+      <textarea data-k="soudanPersona" style="height:110px"></textarea>
+      <h2 style="margin-top:14px">心配な言葉（AI に送らずに、先生につなぐ）</h2>
+      <p class="n">この言葉が入っていたら、AI には送らず、下の言葉を話して、相談の電話番号を大きく出します。相談モードでなくても働きます。</p>
+      <div class="f"><label>心配な言葉（、で区切る）</label></div>
+      <textarea data-k="sosWords" style="height:70px"></textarea>
+      <div class="f"><label>たよすが言うこと</label><input type="text" data-k="sosSay"></div>
+      <div class="f"><label>画面に出す言葉</label><input type="text" data-k="sosText"></div>
+      <div class="f"><label>画面に出す電話</label><input type="text" data-k="sosTel"></div>
+      <div class="f"><label>ためす</label><input type="text" id="s-try" placeholder="文を打って Enter（相談モードで試す）"></div>
+    </section>
+
     <section class="card">
       <h2>そのほか</h2>
       <div class="f"><label>設定を開く暗証番号</label><input type="password" data-k="pin" placeholder="なし" inputmode="numeric" style="max-width:8em"></div>
       <div class="f"><button class="btn g" id="x-exp">設定を書き出す</button><label class="btn g">読みこむ<input type="file" id="x-imp" accept=".json" hidden></label><button class="btn x" id="x-reset">はじめの設定にもどす</button></div>
       <div class="f"><button class="btn" id="x-full">全画面にする</button></div>
-      <p class="n">版 1.1（2026-11-30、名前カード QR を足した）。画面の左上のすみを2秒長押しすると、ここに来られます。</p>
+      <p class="n">版 1.2（2026-11-30、相談モードと心配な言葉を足した）。画面の左上のすみを2秒長押しすると、ここに来られます。</p>
     </section>
   </main>
 </div>
@@ -2539,7 +2571,18 @@ const DEF={
   cardName:true,
   kidGreet:'{kid}、おはよう！きてくれてうれしいな|{kid}、やっほー！今日もよろしくね',
   kidBday:'{kid}、おたんじょうび おめでとう！すてきな一年になりますように',
-  kidCool:300
+  kidCool:300,
+  soudanOn:true, soudanAI:true, soudanIdle:90,
+  soudanStart:'相談,そうだん,なやみ,悩み,聞いてほしい,きいてほしい,話を聞いて',
+  soudanEnd:'ありがとう,おわり,もういい,バイバイ,ばいばい,またね',
+  soudanHello:'いいよ。ゆっくりでいいから、話してみてね',
+  soudanBye:'話してくれてありがとう。いつでもまた来てね',
+  soudanListen:'そうなんだね。もう少し教えてくれる？|うん、うん。それで、どんな気持ちだった？|話してくれてありがとう。それは大変だったね|なるほど。きみはどうしたいと思ってる？',
+  soudanPersona:'あなたは小学校のマスコット「たよす」です。子どもの相談を聞く、やさしい友だちです。決めつけたり、しかったりしません。まず相手の気持ちを受けとめて短く言いかえし、質問を1つだけします。アドバイスは、すぐできる小さなことを1つだけ。1回の返事は2文・70文字以内で、ひらがなを多めにします。名前・住所・学校名などは聞きません。けが・体のこと・いじめ・家のこと・こわいことの話は、「先生や保健室の先生、おうちの人にも話してみよう」とすすめます。あなたは先生の代わりではなく、話を聞く友だちです。',
+  sosWords:'いじめ,いじめられ,無視され,むしされ,たたかれ,叩かれ,なぐられ,殴られ,けられ,蹴られ,死にたい,しにたい,消えたい,きえたい,自殺,じさつ,殺す,ころす,虐待,ぎゃくたい,さわられ,触られ,リスカ,自分をきずつけ,ごはんがない,ご飯がない,家に帰りたくない,いえにかえりたくない,かえりたくない',
+  sosSay:'話してくれて、ほんとうにありがとう。それは、ひとりでかかえなくていいことだよ。先生や保健室の先生に、いっしょに話しにいこう',
+  sosText:'話してくれて ありがとう。\n先生・保健室の先生・おうちの人に 話してみよう。',
+  sosTel:'24時間子供SOSダイヤル|0120-0-78310|（なやみ いおう）'
 };
 let S;
 function load(){try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem('tayosu-mascot')||'{}'));}catch(e){S=structuredClone(DEF);}}
@@ -2638,8 +2681,38 @@ $('#qrv').onclick=hideQR;
 /* ---------- 返事を決める ---------- */
 const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s/g,'');
 function findQR(text){const t=norm(text);return S.qrs.find(q=>(q.words||'').split(/[、,]/).map(norm).filter(Boolean).some(w=>t.includes(w)))||null;}
+/* ---------- 相談モード・心配な言葉 ---------- */
+const words=v=>String(v||'').split(/[、,]/).map(norm).filter(Boolean);
+const soudan={on:false,hist:[],idle:null};
+function sosHit(t){return words(S.sosWords).some(w=>t.includes(w));}
+function showSOS(){const [a,b,c]=String(S.sosTel).split('|');
+  $('#sosm').textContent=String(S.sosText).replace(/\\n/g,'\n');
+  $('#sost').innerHTML='';const top=document.createElement('div');top.textContent=a||'';const big=document.createElement('b');big.textContent=b||'';const bot=document.createElement('div');bot.textContent=c||'';
+  $('#sost').append(top,big,bot);$('#sost').style.display=b?'block':'none';
+  $('#sos').classList.add('on');clearTimeout(showSOS.t);showSOS.t=setTimeout(()=>$('#sos').classList.remove('on'),90000);}
+$('#sos').onclick=()=>$('#sos').classList.remove('on');
+function soudanStart(){soudan.on=true;soudan.hist=[];$('#mode').classList.add('on');robo.send('eye niko');
+  say(S.soudanHello,{act:'act yobu',then:()=>soudanNext()});}
+function soudanStop(bye){soudan.on=false;soudan.hist=[];clearTimeout(soudan.idle);$('#mode').classList.remove('on');$('#heard').textContent='';
+  if(bye)say(S.soudanBye,{act:'act ohayo'});}
+function soudanNext(){clearTimeout(soudan.idle);if(!soudan.on)return;
+  soudan.idle=setTimeout(()=>soudanStop(false),Math.max(20,+S.soudanIdle)*1000);setTimeout(()=>{if(soudan.on&&!speaking)listen();},400);}
+async function soudanTurn(text){
+  const t=norm(text);
+  if(words(S.soudanEnd).some(w=>t.includes(w))){soudanStop(true);return;}
+  soudan.hist.push({role:'user',parts:[{text}]});soudan.hist=soudan.hist.slice(-12);
+  robo.send('eye kangae');$('#bubble').textContent='うん、うん…';$('#bubble').classList.add('on');
+  let out='';
+  if(S.soudanAI&&S.aiOn&&S.aiKey&&navigator.onLine){try{out=await ai(null,{persona:S.soudanPersona,contents:soudan.hist,max:260,cut:160});}catch(e){console.warn(e);}}
+  if(!out)out=pick(S.soudanListen);
+  soudan.hist.push({role:'model',parts:[{text:out}]});
+  robo.send('eye niko');say(out,{then:()=>soudanNext()});
+}
 async function answer(text){
   const t=norm(text);
+  if(sosHit(t)){if(soudan.on)soudanStop(false);robo.send('eye niko');say(S.sosSay,{then:showSOS});showSOS();return;}
+  if(soudan.on){soudanTurn(text);return;}
+  if(S.soudanOn&&words(S.soudanStart).some(w=>t.includes(w))){soudanStart();return;}
   for(const r of S.talks){const ws=(r.words||'').split(/[、,]/).map(norm).filter(Boolean);
     if(ws.some(w=>t.includes(w))){
       let q=null;if(r.qr==='*')q=findQR(text)||S.qrs[0];else if(r.qr)q=S.qrs.find(x=>x.name===r.qr);
@@ -2649,16 +2722,16 @@ async function answer(text){
     try{say(await ai(text));return;}catch(e){console.warn(e);}}
   say(pick(S.fallback),{act:'pose kyoro'});
 }
-async function ai(text){
+async function ai(text,o={}){
   const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(S.aiModel)}:generateContent`;
   const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),12000);
   const r=await fetch(url,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.aiKey},
-    body:JSON.stringify({systemInstruction:{parts:[{text:fill(S.aiPersona)+`（いまは${fill('{date}{day}{time}')}）`}]},
-      contents:[{role:'user',parts:[{text}]}],generationConfig:{maxOutputTokens:200,temperature:.7}})});
+    body:JSON.stringify({systemInstruction:{parts:[{text:fill(o.persona||S.aiPersona)+`（いまは${fill('{date}{day}{time}')}）`}]},
+      contents:o.contents||[{role:'user',parts:[{text}]}],generationConfig:{maxOutputTokens:o.max||200,temperature:.7}})});
   clearTimeout(tm);
   if(!r.ok)throw new Error('AI '+r.status);const j=await r.json();
   const out=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
-  if(!out)throw new Error('AI 空');return out.slice(0,120);
+  if(!out)throw new Error('AI 空');return out.slice(0,o.cut||120);
 }
 
 /* ---------- 聞きとる ---------- */
@@ -2673,6 +2746,7 @@ function listen(){
   rec.onerror=e=>{if(e.error==='not-allowed')say('マイクを使えるようにしてね');};
   rec.onend=()=>{listening=false;$('#talk').classList.remove('listen');$('#talk').textContent='🎤 はなしかける';robo.send('led off');
     const t=final||$('#heard').textContent.replace(/[「」]/g,'');if(t){answer(t);setTimeout(()=>$('#heard').textContent='',6000);}};
+  // 相談中は、言われた文を画面に長く残さない
   try{rec.start();}catch(e){listening=false;}
 }
 $('#talk').onclick=listen;
@@ -2682,7 +2756,7 @@ const hm=s=>{const[a,b]=String(s||'0:0').split(':').map(Number);return a*60+(b||
 function nowGreet(){const d=new Date(),m=d.getHours()*60+d.getMinutes();return S.greets.find(g=>m>=hm(g.from)&&m<hm(g.to));}
 let lastGreet=0;
 function greet(force){const g=nowGreet();if(!g){return;}
-  if(!force&&(Date.now()-lastGreet<S.cool*1000||speaking||listening||$('#set').classList.contains('on')))return;
+  if(!force&&(Date.now()-lastGreet<S.cool*1000||speaking||listening||soudan.on||$('#set').classList.contains('on')))return;
   lastGreet=Date.now();say(pick(g.text),{act:g.act,then:()=>{if(S.listenAfterGreet)setTimeout(listen,300);}});}
 
 /* ---------- 人を見つける（カメラ） ---------- */
@@ -2706,7 +2780,7 @@ async function camStart(){camStop();if(!S.camOn)return;
     else if(now-seenAt>4000)present=false;
   },400);}
 const kidLast={};
-function kidSeen(no){const k=S.kids.find(x=>x.no===no);if(!k||speaking||$('#set').classList.contains('on'))return;
+function kidSeen(no){const k=S.kids.find(x=>x.no===no);if(!k||speaking||soudan.on||$('#set').classList.contains('on'))return;
   const now=Date.now();if(now-(kidLast[no]||0)<S.kidCool*1000)return;kidLast[no]=now;lastGreet=now;
   const d=new Date(),md=String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const b=(k.bday||'').replace(/^(\d)-/,'0$1-').replace(/-(\d)$/,'-0$1');
@@ -2754,6 +2828,7 @@ $$('[data-act]').forEach(b=>b.onclick=()=>robo.send(b.dataset.act));
 $('#p-add').onchange=e=>addPhotos(e.target.files);$('#p-dir').onchange=e=>addPhotos(e.target.files);
 $('#p-clear').onclick=async()=>{if(!confirm('写真を全部けしますか？'))return;await new Promise(ok=>{const r=tx('readwrite').clear();r.onsuccess=r.onerror=ok;});pi=-1;await refreshPhotos();};
 $('#g-test').onclick=()=>{const g=nowGreet();if(g)say(pick(g.text),{act:g.act});else say('いまの時間のあいさつは、まだ決まっていないよ');};
+$('#s-try').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){answer(e.target.value.trim());e.target.value='';}};
 $('#k-try').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){answer(e.target.value.trim());e.target.value='';}};
 $('#ai-test').onclick=async()=>{$('#ai-st').textContent='ためしています…';try{const a=await ai('きみの名前は？');$('#ai-st').textContent='OK：'+a;}catch(e){$('#ai-st').textContent='だめでした：'+e.message;}};
 $('#x-exp').onclick=()=>{const o=structuredClone(S);o.aiKey='';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='tayosu-mascot-settings.json';a.click();};
