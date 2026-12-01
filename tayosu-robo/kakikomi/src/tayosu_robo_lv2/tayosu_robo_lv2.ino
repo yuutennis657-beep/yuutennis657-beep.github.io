@@ -1,7 +1,7 @@
 /*
   たよすロボ Lv2「話せる学校マスコット」：首と両うでが動き、丸い画面の目で表情を出す
   ------------------------------------------------------------------
-  ・首（左右）と左うで・右うで：サーボ MG996R ×3（うでは横に上がる）
+  ・首（左右）と左うで・右うで：サーボ DS3218（20kg、270度版）×3。MG996R でも SERVO_RANGE=180 で動く（うでは横に上がる）
   ・目：丸い画面 GC9A01（1.28型 240×240）×2。まばたき・視線・10の表情
   ・頭なでセンサー：銅はくテープ（ESP32 のタッチ T9）。なでると「えへへ」
   ・お腹の C11（たよすマスコットの画面）から USB であやつる。Lv1 と同じ言葉もそのまま使える
@@ -33,7 +33,7 @@
     beep pipi             音：pi / pipi / pii / bubu
     led …                 Lv1 との互換のため受けつけるだけ（Lv2 にランプはない。目で出す）
     touch                 頭なでセンサーの今の値（しきい値合わせ用）
-    s 0 95                サーボの角度を直接（0=首 1=左うで 2=右うで、0〜180）。正面・下の角度さがし用
+    s 0 95                サーボの角度を直接（0=首 1=左うで 2=右うで、0〜SERVO_RANGE）。正面・下の角度さがし用
   ロボから来る行（"R," で始まる）
     R,READY,<版> / R,VER,<版> / R,PONG / R,BTN,<1|2> / R,TOUCH / R,DONE,<名前> / R,AT,<首の角度> / R,ERR,<内容>
 
@@ -44,14 +44,16 @@
 #include <Arduino_GFX_Library.h>
 #include "robo_types.h"
 
-#define FW_VERSION "2.0"
+#define FW_VERSION "2.1"
 
 // ===== ここだけ自分のロボに合わせて調整 =====
-const int  NECK_CENTER  = 90;    // ★首が正面を向くサーボの角度（s 0 95 のように送ってさがす）
+const int  SERVO_RANGE  = 270;   // サーボがまわる角度：DS3218 の 270度版＝270、180度版や MG996R＝180
+                                 // （角度はすべて「サーボの本当の角度」0〜SERVO_RANGE で書く）
+const int  NECK_CENTER  = 135;   // ★首が正面を向くサーボの角度（s 0 140 のように送ってさがす。180度のサーボなら 90 くらい）
 const bool NECK_REVERSE = false; // 右と言ったのに左を向くなら true
 const int  NECK_MAX     = 60;    // 首をふる大きさの上限（度）
 const int  ARM_L_DOWN   = 15;    // ★左うでが下にあるときのサーボの角度
-const int  ARM_R_DOWN   = 165;   // ★右うでが下にあるときのサーボの角度
+const int  ARM_R_DOWN   = 255;   // ★右うでが下にあるときのサーボの角度（180度のサーボなら 165 くらい）
 const int  ARM_L_DIR    = +1;    // 左うでを上げるとサーボの角度がふえるなら +1、へるなら −1
 const int  ARM_R_DIR    = -1;
 const int  ARM_MAX      = 150;   // うでを上げる上限（度）。頭に当たるなら小さくする
@@ -66,6 +68,8 @@ const int PIN_TOUCH = 32, PIN_BTN = 27, PIN_BUZ = 26;
 #define CNT(a) (sizeof(a) / sizeof((a)[0]))
 
 Servo sv[3];
+// 角度（0〜SERVO_RANGE）→ パルス 500〜2500μs。270度のサーボでも 180度のサーボでも同じ角度で動く
+void svWrite(int i, int deg) { deg = constrain(deg, 0, SERVO_RANGE); sv[i].writeMicroseconds(500 + (long)deg * 2000 / SERVO_RANGE); }
 Arduino_DataBus *bus = new Arduino_ESP32SPI(PIN_DC, GFX_NOT_DEFINED, PIN_SCK, PIN_MOSI, GFX_NOT_DEFINED);
 Arduino_GFX *gfx = new Arduino_GC9A01(bus, PIN_RST, 0, true);
 const int S = 240, C = 120;
@@ -84,10 +88,10 @@ uint32_t mvStart = 0, mvDur = 0;
 bool moving = false;
 
 int toServo(int i, float v) {
-  if (i == 0) { v = constrain(v, -NECK_MAX, NECK_MAX); return constrain((int)lround(NECK_CENTER + (NECK_REVERSE ? -v : v)), 0, 180); }
+  if (i == 0) { v = constrain(v, -NECK_MAX, NECK_MAX); return constrain((int)lround(NECK_CENTER + (NECK_REVERSE ? -v : v)), 0, SERVO_RANGE); }
   v = constrain(v, 0, ARM_MAX);
-  if (i == 1) return constrain((int)lround(ARM_L_DOWN + ARM_L_DIR * v), 0, 180);
-  return constrain((int)lround(ARM_R_DOWN + ARM_R_DIR * v), 0, 180);
+  if (i == 1) return constrain((int)lround(ARM_L_DOWN + ARM_L_DIR * v), 0, SERVO_RANGE);
+  return constrain((int)lround(ARM_R_DOWN + ARM_R_DIR * v), 0, SERVO_RANGE);
 }
 float ease(float x) { return x < .5f ? 2 * x * x : 1 - powf(-2 * x + 2, 2) / 2; }
 void moveTo(float n, float l, float r, uint32_t ms) {
@@ -99,7 +103,7 @@ void moveTo(float n, float l, float r, uint32_t ms) {
 void motionTick() {
   if (!moving) return;
   float p = min(1.0f, (millis() - mvStart) / (float)mvDur), e = ease(p);
-  for (int i = 0; i < 3; i++) { cur[i] = from_[i] + (to_[i] - from_[i]) * e; sv[i].write(toServo(i, cur[i])); }
+  for (int i = 0; i < 3; i++) { cur[i] = from_[i] + (to_[i] - from_[i]) * e; svWrite(i, toServo(i, cur[i])); }
   if (p >= 1) moving = false;
 }
 
@@ -321,7 +325,7 @@ void handleLine(char *line) {
   char *cmd = strtok(line, " \t\r"); if (!cmd) return;
   char *a1 = strtok(nullptr, " \t\r"), *a2 = strtok(nullptr, " \t\r"), *a3 = strtok(nullptr, " \t\r");
   if (isdigit((unsigned char)cmd[0]) && !a1) {           // Lv1 と同じ：数字だけ＝首のサーボの角度
-    int a = constrain(atoi(cmd), 0, 180); stopAll(); sv[0].write(a); Serial.printf("# 首のサーボ = %d\n", a); return;
+    int a = constrain(atoi(cmd), 0, SERVO_RANGE); stopAll(); svWrite(0, a); Serial.printf("# 首のサーボ = %d\n", a); return;
   }
   if (!strcmp(cmd, "ping")) { Serial.println("R,PONG"); return; }
   if (!strcmp(cmd, "ver")) { Serial.printf("R,VER,%s\n", FW_VERSION); return; }
@@ -362,7 +366,7 @@ void handleLine(char *line) {
   if (!strcmp(cmd, "touch")) { Serial.printf("# touch=%d ふだん=%d しきい=%d\n", (int)touchRead(PIN_TOUCH), (int)touchBase, (int)(touchBase * TOUCH_RATIO)); return; }
   if (!strcmp(cmd, "s")) {
     if (!a1 || !a2) { Serial.println("R,ERR,CMD,s"); return; }
-    int i = constrain(atoi(a1), 0, 2), a = constrain(atoi(a2), 0, 180); stopAll(); sv[i].write(a);
+    int i = constrain(atoi(a1), 0, 2), a = constrain(atoi(a2), 0, SERVO_RANGE); stopAll(); svWrite(i, a);
     Serial.printf("# サーボ%d = %d\n", i, a); return;
   }
   (void)a3;
@@ -382,7 +386,7 @@ void setup() {
   if (!fb) eyesOk = false;
   if (!eyesOk) Serial.println("R,ERR,EYE,init");
   int pins[3] = {PIN_NECK, PIN_ARM_L, PIN_ARM_R};
-  for (int i = 0; i < 3; i++) { sv[i].setPeriodHertz(50); sv[i].attach(pins[i], 500, 2500); sv[i].write(toServo(i, 0)); }
+  for (int i = 0; i < 3; i++) { sv[i].setPeriodHertz(50); sv[i].attach(pins[i], 500, 2500); svWrite(i, toServo(i, 0)); }
   randomSeed(esp_random());
   delay(300);
   Serial.printf("R,READY,%s\n", FW_VERSION);
