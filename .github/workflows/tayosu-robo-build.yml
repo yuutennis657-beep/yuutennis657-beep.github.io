@@ -1,0 +1,69 @@
+# たよすロボのプログラム（.ino）を ESP32 用に組み立てて、
+# 「Chrome だけで書きこむページ」（tayosu-robo/kakikomi/）が使う .bin を作る。
+name: tayosu-robo build
+
+on:
+  push:
+    paths:
+      - "tayosu-robo/kakikomi/src/**"
+      - ".github/workflows/tayosu-robo-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: arduino-cli を入れる
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: ESP32 の道具と ESP32Servo を入れる
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.0.7
+          arduino-cli lib install "ESP32Servo@3.0.6"
+          arduino-cli lib install "GFX Library for Arduino@1.4.9"
+
+      - name: 組み立て（コンパイル）と1つのファイルにまとめる
+        run: |
+          pip install esptool==4.8.1
+          mkdir -p tayosu-robo/kakikomi/firmware
+          BOOT0="$(find ~/.arduino15 -name boot_app0.bin | head -1)"
+          : > build-log.txt
+          fail=0
+          for name in tayosu_robo tayosu_robo_lv2; do
+            echo "===== $name =====" | tee -a build-log.txt
+            if arduino-cli compile --fqbn esp32:esp32:esp32 \
+                 --output-dir build/$name \
+                 tayosu-robo/kakikomi/src/$name >> build-log.txt 2>&1; then
+              python -m esptool --chip esp32 merge_bin \
+                -o tayosu-robo/kakikomi/firmware/$name.bin \
+                --flash_mode dio --flash_freq 40m --flash_size 4MB \
+                0x1000 build/$name/$name.ino.bootloader.bin \
+                0x8000 build/$name/$name.ino.partitions.bin \
+                0xe000 "$BOOT0" \
+                0x10000 build/$name/$name.ino.bin
+              echo "OK $name" >> build-log.txt
+            else
+              echo "FAIL $name" >> build-log.txt
+              fail=1
+            fi
+          done
+          cp build-log.txt tayosu-robo/kakikomi/firmware/build-log.txt
+          ls -l tayosu-robo/kakikomi/firmware
+          echo "fail=$fail" >> "$GITHUB_ENV"
+
+      - name: できた .bin をこのブランチにのせる
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add tayosu-robo/kakikomi/firmware
+          git commit -m "たよすロボ：書きこみ用の .bin を作り直した" || echo "変化なし"
+          git push
+          if [ "$fail" = "1" ]; then echo "どれかのコンパイルが失敗"; exit 1; fi

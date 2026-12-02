@@ -1,0 +1,10 @@
+===== tayosu_robo =====
+/home/runner/.arduino15/packages/esp32/tools/esptool_py/4.6/esptool/cmds.py:153: SyntaxWarning: 'return' in a 'finally' block
+  return inst
+Sketch uses 298817 bytes (22%) of program storage space. Maximum is 1310720 bytes.
+Global variables use 20696 bytes (6%) of dynamic memory, leaving 306984 bytes for local variables. Maximum is 327680 bytes.
+OK tayosu_robo
+===== tayosu_robo_lv2 =====
+Sketch uses 389417 bytes (29%) of program storage space. Maximum is 1310720 bytes.
+Global variables use 21724 bytes (6%) of dynamic memory, leaving 305956 bytes for local variables. Maximum is 327680 bytes.
+OK tayosu_robo_lv2

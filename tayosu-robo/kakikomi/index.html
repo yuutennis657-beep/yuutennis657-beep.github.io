@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>たよすロボ 書きこみ</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.4.0/dist/web/install-button.js?module"></script>
+<style>
+:root{--bg:#fbf6ee;--card:#fff;--ink:#3a2a1c;--sub:#7a6a5a;--ac:#b5652b;--ok:#2f8f46;--ng:#c0392b;--line:#e7dccd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-size:17px;line-height:1.7}
+header{padding:20px 20px 4px;max-width:880px;margin:auto}
+h1{font-size:25px;margin:0 0 4px}
+header p{margin:0;color:var(--sub)}
+main{max-width:880px;margin:auto;padding:10px 20px 40px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+.card h2{font-size:19px;margin:0 0 6px}
+.card ol,.card ul{margin:4px 0;padding-left:1.4em}
+.sub{color:var(--sub);font-size:15px}
+button,esp-web-install-button button{font:inherit;font-size:17px;padding:10px 16px;border-radius:10px;border:0;background:var(--ac);color:#fff;cursor:pointer}
+button.g{background:#efe5d8;color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.log{font:14px/1.5 ui-monospace,Menlo,monospace;background:#2b211a;color:#f3e7d8;border-radius:10px;padding:10px;height:180px;overflow:auto;white-space:pre-wrap}
+.warn{background:#fbe5e2;color:var(--ng);border-radius:10px;padding:8px 12px;display:none}
+.ok{color:var(--ok);font-weight:bold}
+input[type=range]{flex:1;min-width:180px}
+table{border-collapse:collapse;font-size:15px}td{border-bottom:1px solid var(--line);padding:3px 10px 3px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>たよすロボ 書きこみ</h1>
+  <p>Arduino のソフトがなくても、Chrome だけで ESP32 にたよすロボのプログラムを入れて、動きを試せます。Chromebook でも Mac でも使えます。</p>
+</header>
+<main>
+  <div class="warn" id="nows">この画面では USB が使えません。パソコンの Chrome（または Edge）で開いてください。</div>
+
+  <section class="card">
+    <h2>1. ESP32 をつなぐ</h2>
+    <ol>
+      <li>ESP32 を USB ケーブル（109314）で Chromebook につなぐ。ESP32 の赤いランプがつけばOK。</li>
+      <li>まだサーボや LED はつながなくても大丈夫です。</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>2. プログラムを書きこむ</h2>
+    <div class="row">
+      <esp-web-install-button manifest="manifest.json">
+        <button slot="activate">書きこむ</button>
+        <span slot="unsupported">この画面では書きこめません。パソコンの Chrome で開いてください。</span>
+        <span slot="not-allowed">このページは https で開いてください。</span>
+      </esp-web-install-button>
+    </div>
+    <ol class="sub">
+      <li>出てきた一覧から「CP2102N」や「USB to UART」などの名前を選んで「接続」。</li>
+      <li>「INSTALL たよすロボ Lv1」→「消してから入れる」に✓→「次へ」。1分ほどで終わります。</li>
+      <li>一覧に何も出ないとき：ケーブルを別のもの（充電専用でないもの）に替える。それでもだめなら、書きこみ中に ESP32 の「BOOT」ボタンを押したままにする。</li>
+    </ol>
+    <p class="sub" id="fwinfo">プログラムの版：1.0</p>
+  </section>
+
+  <section class="card">
+    <h2>3. 動きを試す</h2>
+    <p class="sub">書きこみが終わったら、書きこみの画面を閉じてから「つなぐ」を押します。サーボ・ランプ・ブザーをつないでいれば、動きが見られます。</p>
+    <div class="row">
+      <button id="bc">つなぐ</button>
+      <button id="bd" class="g" disabled>はなす</button>
+      <span id="st" class="sub">つないでいません</span>
+    </div>
+    <div class="row" id="acts">
+      <button data-c="act seikai">せいかい！</button>
+      <button data-c="act zannen">ざんねん</button>
+      <button data-c="act kangae">考え中</button>
+      <button data-c="act yobu">よぶ</button>
+      <button data-c="act ohayo">おはよう</button>
+      <button data-c="act oyasumi">おやすみ</button>
+      <button data-c="demo" class="g">ひととおり</button>
+      <button data-c="stop" class="g">止める</button>
+    </div>
+    <div class="row">
+      <button data-c="led red" class="g">赤</button>
+      <button data-c="led green" class="g">緑</button>
+      <button data-c="led orange" class="g">オレンジ</button>
+      <button data-c="led off" class="g">消す</button>
+      <button data-c="beep pipi" class="g">ピピッ</button>
+    </div>
+    <div class="row"><span>向き</span><input type="range" id="look" min="-80" max="80" value="0"><span id="lv">0°</span></div>
+    <div class="row"><input id="cmd" placeholder="言葉を打って Enter（例：pose yatta）" style="flex:1;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px"></div>
+    <div class="log" id="log"></div>
+  </section>
+
+  <section class="card">
+    <h2>今日の部品でのつなぎ方</h2>
+    <img src="tsunagikata.png" alt="つなぎ方の図" style="width:100%;border-radius:10px;border:1px solid var(--line);margin-bottom:8px">
+    <table>
+      <tr><td>サーボ SG90 オレンジ</td><td>→ GPIO 13</td></tr>
+      <tr><td>サーボ 赤</td><td>→ 5V</td></tr>
+      <tr><td>サーボ 茶</td><td>→ GND</td></tr>
+      <tr><td>コンデンサ 1000µF</td><td>→ サーボの赤と茶の間（この ES 型は向きなし）</td></tr>
+      <tr><td>2色LED いちばん長い足</td><td>→ GND</td></tr>
+      <tr><td>2色LED 赤の足</td><td>→ 200Ω → GPIO 25</td></tr>
+      <tr><td>2色LED 緑の足</td><td>→ 200Ω → GPIO 33</td></tr>
+      <tr><td>ボタン</td><td>→ GPIO 27 と GND の間</td></tr>
+      <tr><td>ブザー ＋（長い足）</td><td>→ GPIO 26、もう1本 → GND</td></tr>
+    </table>
+    <p class="sub">2色LED は「赤」「緑」がどちらの足か、つないでから「赤」ボタンで確かめて、逆なら25と33を入れかえます。</p>
+  </section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const logEl=$('#log');
+function log(t){logEl.textContent+=t+'\n';logEl.scrollTop=logEl.scrollHeight;}
+if(!('serial' in navigator)){$('#nows').style.display='block';$('#bc').disabled=true;}
+let port=null,writer=null,reading=false,rd=null,pipeP=null;
+async function send(c){
+  if(!writer){log('（まだつないでいません）');return;}
+  await writer.write(new TextEncoder().encode(c+'\n'));log('> '+c);
+}
+async function readLoop(){
+  const dec=new TextDecoderStream();pipeP=port.readable.pipeTo(dec.writable).catch(()=>{});
+  const r=dec.readable.getReader();rd=r;let buf='';reading=true;
+  try{while(reading){const {value,done}=await r.read();if(done)break;buf+=value;let i;
+    while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).replace('\r','');buf=buf.slice(i+1);
+      if(line){log(line);if(line.startsWith('R,READY')||line.startsWith('R,VER')){$('#st').innerHTML='<span class="ok">ロボとつながりました（版 '+line.split(',')[2]+'）</span>';}
+        if(line.startsWith('R,BTN'))$('#st').textContent='ボタンが押されました';}}}}catch(e){log('（読みこみが止まりました）');}
+}
+$('#bc').onclick=async()=>{
+  try{port=await navigator.serial.requestPort();await port.open({baudRate:115200});
+    writer=port.writable.getWriter();readLoop();$('#bc').disabled=true;$('#bd').disabled=false;
+    $('#st').textContent='つなぎました。ロボの返事を待っています…';
+    setTimeout(()=>send('ver'),1200);
+  }catch(e){log('つなげませんでした：'+e.message);}
+};
+$('#bd').onclick=async()=>{reading=false;try{await rd.cancel();await pipeP;writer.releaseLock();await port.close();}catch(e){}
+  writer=null;port=null;$('#bc').disabled=false;$('#bd').disabled=true;$('#st').textContent='つないでいません';};
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
+let lt;$('#look').oninput=e=>{$('#lv').textContent=e.target.value+'°';clearTimeout(lt);lt=setTimeout(()=>send('look '+e.target.value),120);};
+$('#cmd').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){send(e.target.value.trim());e.target.value='';}};
+</script>
+</body>
+</html>
